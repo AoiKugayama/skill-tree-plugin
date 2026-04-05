@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Skill Tree — Render Portal</title>
+  <link rel="stylesheet" href="portal.css">
+  <style>
+    .tab-bar { display:flex; gap:4px; padding:0 32px; border-bottom:1px solid var(--border); background:var(--bg); position:sticky; top:0; z-index:5; }
+    .tab-btn  { padding:12px 20px; font-size:0.78rem; font-weight:600; letter-spacing:0.06em; color:var(--text-muted); background:none; border:none; border-bottom:2px solid transparent; cursor:pointer; transition:color 0.15s,border-color 0.15s; }
+    .tab-btn:hover { color:var(--text); }
+    .tab-btn.active { color:var(--accent); border-bottom-color:var(--accent); }
+    .tab-panel { display:none; }
+    .tab-panel.active { display:block; }
+
+    /* ── ヘッダー ── */
+    .gilly-header { display:flex; align-items:center; gap:10px; padding:14px 32px 12px; flex-wrap:wrap; border-bottom:1px solid var(--border); }
+    .filter-label { font-size:0.62rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.14em; }
+    .filter-btn   { padding:4px 11px; border-radius:20px; font-size:0.68rem; font-weight:600; cursor:pointer; border:1px solid var(--border); background:var(--bg-card); color:var(--text-muted); transition:all 0.15s; }
+    .filter-btn:hover  { border-color:var(--border-hover); color:var(--text); }
+    .filter-btn.active { color:#0f1119; }
+    .view-toggle-group { display:flex; gap:2px; margin-left:auto; background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:3px; }
+    .view-btn { padding:4px 13px; font-size:0.68rem; font-weight:600; border:none; border-radius:6px; cursor:pointer; background:none; color:var(--text-muted); transition:all 0.15s; }
+    .view-btn.active { background:var(--bg-card); color:var(--accent); box-shadow:0 1px 3px rgba(0,0,0,0.3); }
+
+    /* ── GRID ── */
+    .skill-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(248px,1fr)); gap:10px; padding:16px 32px 40px; }
+    .skill-node { background:var(--bg-card); border:1px solid var(--border); border-radius:10px; padding:14px; cursor:pointer; transition:border-color 0.15s,background 0.15s,transform 0.1s; position:relative; overflow:hidden; }
+    .skill-node::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; border-radius:10px 0 0 10px; }
+    .skill-node:hover  { background:var(--bg-card-hover); border-color:var(--border-hover); transform:translateY(-1px); }
+    .skill-node.node-selected { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+    .skill-node.status-known_bug { border-color:rgba(239,68,68,0.3); }
+    .skill-node.status-known_bug::before { background:#ef4444; }
+    .skill-node.status-in_progress::before { background:#60a5fa; }
+    .skill-node.status-unlocked::before   { background:var(--cat-color,#eab308); }
+    .skill-node.status-locked  { opacity:0.42; filter:grayscale(0.3); }
+    .skill-node.status-locked::before { background:#475569; }
+    .skill-node.fusion-card    { border:1.5px solid rgba(234,179,8,0.35); background:linear-gradient(135deg,rgba(234,179,8,0.04),rgba(192,132,252,0.04)); }
+    .skill-node.fusion-card::before { background:linear-gradient(to bottom,#eab308,#c084fc); }
+    .skill-node-top { display:flex; align-items:flex-start; gap:10px; margin-bottom:8px; }
+    .skill-cat-icon { font-size:1rem; width:28px; height:28px; display:flex; align-items:center; justify-content:center; background:var(--bg); border-radius:6px; flex-shrink:0; }
+    .skill-right { flex:1; min-width:0; }
+    .skill-name-row { display:flex; align-items:center; gap:6px; margin-bottom:3px; }
+    .skill-name    { font-size:0.82rem; font-weight:700; color:var(--accent); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .skill-rarity  { font-size:0.52rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; padding:2px 5px; border-radius:3px; flex-shrink:0; }
+    .rarity-legendary { background:rgba(234,179,8,0.15); color:#eab308; border:1px solid rgba(234,179,8,0.3); }
+    .rarity-epic      { background:rgba(192,132,252,0.15); color:#c084fc; border:1px solid rgba(192,132,252,0.3); }
+    .rarity-rare      { background:rgba(96,165,250,0.15); color:#60a5fa; border:1px solid rgba(96,165,250,0.3); }
+    .rarity-uncommon  { background:rgba(34,197,94,0.12); color:#22c55e; border:1px solid rgba(34,197,94,0.25); }
+    .rarity-common    { background:rgba(100,116,139,0.12); color:#64748b; border:1px solid rgba(100,116,139,0.2); }
+    .skill-stars  { font-size:0.62rem; letter-spacing:-1px; }
+    .star-filled  { color:#eab308; }
+    .star-empty   { color:#2a3050; }
+    .skill-status-row   { display:flex; align-items:center; gap:6px; margin-bottom:8px; }
+    .skill-status-badge { font-size:0.58rem; font-weight:600; letter-spacing:0.06em; padding:2px 6px; border-radius:3px; text-transform:uppercase; }
+    .status-unlocked   .skill-status-badge { background:rgba(34,197,94,0.12); color:#22c55e; }
+    .status-in_progress .skill-status-badge { background:rgba(96,165,250,0.12); color:#60a5fa; }
+    .status-known_bug  .skill-status-badge { background:rgba(239,68,68,0.12); color:#ef4444; }
+    .status-locked     .skill-status-badge { background:rgba(100,116,139,0.1); color:#64748b; }
+    .status-in_progress .skill-status-badge::after { content:''; display:inline-block; width:5px; height:5px; border-radius:50%; background:#60a5fa; margin-left:4px; animation:blink 1.2s infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    .skill-acquired { font-size:0.58rem; color:var(--text-dim); }
+    .skill-desc   { font-size:0.7rem; color:var(--text-muted); line-height:1.5; margin-bottom:6px; }
+    .skill-flavor { font-size:0.62rem; color:var(--text-dim); font-style:italic; border-left:2px solid var(--border); padding-left:8px; line-height:1.5; }
+    .unlock-req   { font-size:0.58rem; color:var(--text-dim); margin-top:6px; }
+    .fusion-of-pills { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+    .fusion-of-pill  { font-size:0.52rem; padding:2px 7px; border-radius:10px; background:rgba(234,179,8,0.08); border:1px solid rgba(234,179,8,0.2); color:#eab308; }
+    .grid-section-header { grid-column:1/-1; display:flex; align-items:center; gap:10px; padding:8px 0 4px; font-size:0.58rem; font-weight:700; letter-spacing:0.16em; text-transform:uppercase; color:var(--text-dim); border-top:1px solid var(--border); margin-top:6px; }
+    .grid-section-header:first-child { border-top:none; margin-top:0; }
+
+    /* ── TREE VIEW ── */
+    .tree-wrap   { overflow:auto; -webkit-overflow-scrolling:touch; padding:16px 32px 40px; }
+    .tree-canvas { position:relative; display:inline-block; }
+    .tree-svg    { position:absolute; top:0; left:0; pointer-events:none; overflow:visible; }
+
+    .tree-node { position:absolute; border-radius:10px; overflow:hidden; cursor:pointer; transition:transform 0.15s,box-shadow 0.15s,opacity 0.2s; box-shadow:0 2px 8px rgba(0,0,0,0.3); }
+    .tree-node:hover { transform:scale(1.06); z-index:30; box-shadow:0 4px 20px rgba(0,0,0,0.5); }
+    .tree-node.node-selected { box-shadow:0 0 0 2px #e2e8ff,0 4px 20px rgba(0,0,0,0.5); z-index:30; }
+    .tree-node.t-locked { opacity:0.32; filter:grayscale(0.6); }
+    .tree-node.t-locked:hover { opacity:0.7; }
+    .tree-node.t-dimmed { opacity:0.07 !important; }
+
+    .tn-header { padding:5px 9px; display:flex; align-items:center; justify-content:space-between; font-size:0.52rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; border-bottom:1px solid rgba(255,255,255,0.06); }
+    .tn-header-left { display:flex; align-items:center; gap:4px; }
+    .tn-rarity  { font-size:0.46rem; padding:1px 4px; border-radius:2px; font-weight:700; letter-spacing:0.06em; background:rgba(255,255,255,0.08); }
+    .tn-body    { padding:7px 9px 8px; background:var(--bg-card); }
+    .tn-name    { font-size:0.76rem; font-weight:700; color:var(--accent); line-height:1.3; margin-bottom:5px; }
+    .tn-foot    { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+    .tn-stars   { font-size:0.52rem; letter-spacing:-1px; }
+    .tn-badge   { font-size:0.48rem; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; padding:2px 5px; border-radius:3px; }
+    .tnb-unlocked    { background:rgba(34,197,94,0.12); color:#22c55e; }
+    .tnb-in_progress { background:rgba(96,165,250,0.12); color:#60a5fa; }
+    .tnb-known_bug   { background:rgba(239,68,68,0.12); color:#ef4444; }
+    .tnb-locked      { background:rgba(100,116,139,0.1); color:#64748b; }
+    .tnb-fusion      { background:rgba(234,179,8,0.12); color:#eab308; }
+
+    /* ── GOALS SECTION ── */
+    .goals-section { padding:4px 32px 40px; }
+    .goals-header  { font-size:0.62rem; font-weight:700; letter-spacing:0.16em; text-transform:uppercase; color:var(--text-dim); margin-bottom:16px; margin-top:24px; }
+    .goals-grid    { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:14px; }
+    .goal-card     { background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:18px; position:relative; overflow:hidden; }
+    .goal-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; }
+    .goal-top      { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:10px; }
+    .goal-icon     { font-size:1.4rem; }
+    .goal-year     { font-size:0.58rem; font-weight:700; letter-spacing:0.1em; color:var(--text-dim); border:1px solid var(--border); border-radius:4px; padding:2px 7px; }
+    .goal-label    { font-size:0.88rem; font-weight:700; color:var(--accent); margin-bottom:6px; }
+    .goal-desc     { font-size:0.7rem; color:var(--text-muted); line-height:1.6; margin-bottom:14px; }
+    .goal-bar-wrap { }
+    .goal-bar-header { display:flex; justify-content:space-between; font-size:0.58rem; color:var(--text-dim); margin-bottom:4px; }
+    .goal-bar-bg   { height:5px; background:var(--border); border-radius:3px; overflow:hidden; }
+    .goal-bar-fill { height:100%; border-radius:3px; transition:width 1.2s ease; }
+    .goal-reqs     { display:flex; flex-wrap:wrap; gap:5px; margin-top:10px; }
+    .goal-req-pill { font-size:0.54rem; padding:2px 7px; border-radius:10px; background:var(--bg); border:1px solid var(--border); color:var(--text-dim); }
+
+    /* ── STARS LEGEND ── */
+    .star-legend   { padding:0 32px 8px; display:flex; flex-wrap:wrap; gap:8px 20px; }
+    .star-legend-item { display:flex; align-items:center; gap:5px; font-size:0.62rem; color:var(--text-muted); }
+    .star-legend-stars { color:#eab308; font-size:0.7rem; }
+
+    /* ── DETAIL PANEL ── */
+    #detail-panel { position:fixed; right:-360px; top:0; bottom:0; width:320px; background:var(--bg-card); border-left:1px solid var(--border); z-index:300; overflow-y:auto; transition:right 0.28s cubic-bezier(0.25,0.46,0.45,0.94); display:flex; flex-direction:column; }
+    #detail-panel.open { right:0; }
+    .dp-cat-bar    { padding:14px 20px 12px; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border); }
+    .dp-cat-icon   { font-size:1.1rem; }
+    .dp-cat-label  { font-size:0.6rem; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; flex:1; }
+    .dp-rarity-badge { font-size:0.52rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; padding:2px 6px; border-radius:3px; }
+    .dp-close      { margin-left:auto; background:none; border:none; color:var(--text-muted); font-size:0.9rem; cursor:pointer; padding:2px 6px; border-radius:4px; transition:all 0.1s; }
+    .dp-close:hover { background:var(--border); color:var(--text); }
+    .dp-name-section { padding:16px 20px; border-bottom:1px solid var(--border); }
+    .dp-name       { font-size:1.05rem; font-weight:800; color:var(--accent); line-height:1.3; margin-bottom:8px; }
+    .dp-stars      { font-size:0.8rem; letter-spacing:-1px; margin-bottom:8px; }
+    .dp-status-row { display:flex; align-items:center; gap:8px; }
+    .dp-status-badge { font-size:0.6rem; font-weight:600; letter-spacing:0.06em; padding:3px 8px; border-radius:4px; text-transform:uppercase; }
+    .dpb-unlocked    { background:rgba(34,197,94,0.12); color:#22c55e; }
+    .dpb-in_progress { background:rgba(96,165,250,0.12); color:#60a5fa; }
+    .dpb-known_bug   { background:rgba(239,68,68,0.12); color:#ef4444; }
+    .dpb-locked      { background:rgba(100,116,139,0.1); color:#64748b; }
+    .dpb-fusion      { background:rgba(234,179,8,0.12); color:#eab308; }
+    .dp-acquired   { font-size:0.62rem; color:var(--text-dim); }
+    .dp-body       { padding:16px 20px; flex:1; }
+    .dp-desc       { font-size:0.73rem; color:var(--text-muted); line-height:1.7; margin-bottom:12px; }
+    .dp-flavor     { font-size:0.68rem; color:var(--text-dim); font-style:italic; border-left:2px solid var(--border); padding-left:10px; line-height:1.7; margin:0 0 14px; }
+    .dp-level-note { font-size:0.68rem; color:var(--text-muted); line-height:1.6; background:rgba(234,179,8,0.05); border:1px solid rgba(234,179,8,0.12); border-radius:6px; padding:10px 12px; margin-bottom:10px; }
+    .dp-level-note-label { font-size:0.54rem; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:#eab308; margin-bottom:4px; }
+    .dp-level-up   { font-size:0.68rem; color:var(--text-muted); line-height:1.6; background:rgba(34,197,94,0.05); border:1px solid rgba(34,197,94,0.12); border-radius:6px; padding:10px 12px; margin-bottom:14px; }
+    .dp-level-up-label { font-size:0.54rem; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:#22c55e; margin-bottom:4px; }
+    .dp-section-label { font-size:0.55rem; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:var(--text-dim); margin-bottom:8px; margin-top:14px; }
+    .dp-relation-list { display:flex; flex-direction:column; gap:5px; }
+    .dp-relation-item { display:flex; align-items:center; gap:8px; font-size:0.7rem; padding:6px 10px; background:var(--bg); border:1px solid var(--border); border-radius:6px; }
+    .dp-relation-icon { font-size:0.85rem; }
+    .dp-relation-name { color:var(--text-muted); }
+    .dp-unlocks-list  { display:flex; flex-wrap:wrap; gap:5px; margin-top:4px; }
+    .dp-unlocks-pill  { font-size:0.56rem; padding:2px 8px; border-radius:10px; background:rgba(96,165,250,0.08); border:1px solid rgba(96,165,250,0.2); color:#60a5fa; cursor:pointer; transition:all 0.1s; }
+    .dp-unlocks-pill:hover { background:rgba(96,165,250,0.15); }
+
+    /* ── CLAUDE TAB ── */
+    .claude-content { padding:24px 32px 40px; }
+    .skill-group    { margin-bottom:32px; }
+    .section-label  { font-size:0.6rem; font-weight:700; letter-spacing:0.16em; text-transform:uppercase; color:var(--text-dim); margin-bottom:12px; }
+    .skill-table    { width:100%; border-collapse:collapse; font-size:0.78rem; }
+    .skill-table th { text-align:left; padding:8px 12px; font-size:0.62rem; font-weight:600; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-dim); border-bottom:1px solid var(--border); }
+    .skill-table td { padding:10px 12px; border-bottom:1px solid var(--border); color:var(--text-muted); vertical-align:top; }
+    .skill-table tr:last-child td { border-bottom:none; }
+    .skill-table td:first-child { color:var(--text); font-weight:500; white-space:nowrap; }
+    .skill-badge        { font-size:0.55rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; padding:2px 5px; border-radius:3px; margin-left:6px; }
+    .skill-badge.custom { background:rgba(234,179,8,0.12); color:#eab308; border:1px solid rgba(234,179,8,0.2); }
+    .skill-badge.plugin { background:rgba(192,132,252,0.12); color:#c084fc; border:1px solid rgba(192,132,252,0.2); }
+    .skill-badge.mcp    { background:rgba(34,197,94,0.12); color:#22c55e; border:1px solid rgba(34,197,94,0.2); }
+  </style>
+</head>
+<body>
+  <nav class="sidebar" id="portal-nav"></nav>
+
+  <!-- Detail Panel -->
+  <div id="detail-panel">
+    <div class="dp-cat-bar">
+      <span class="dp-cat-icon" id="dp-cat-icon">⭐</span>
+      <span class="dp-cat-label" id="dp-cat-label">CORE</span>
+      <span class="dp-rarity-badge rarity-legendary" id="dp-rarity">legendary</span>
+      <button class="dp-close" id="dp-close">✕</button>
+    </div>
+    <div class="dp-name-section">
+      <div class="dp-name" id="dp-name">—</div>
+      <div class="dp-stars" id="dp-stars">—</div>
+      <div class="dp-status-row">
+        <span class="dp-status-badge" id="dp-status-badge">—</span>
+        <span class="dp-acquired" id="dp-acquired">—</span>
+      </div>
+    </div>
+    <div class="dp-body">
+      <div class="dp-desc" id="dp-desc">—</div>
+      <blockquote class="dp-flavor" id="dp-flavor">—</blockquote>
+      <div id="dp-level-note-wrap" style="display:none">
+        <div class="dp-level-note">
+          <div class="dp-level-note-label">★ なぜ今この熟練度か</div>
+          <div id="dp-level-note-text"></div>
+        </div>
+      </div>
+      <div id="dp-level-up-wrap" style="display:none">
+        <div class="dp-level-up">
+          <div class="dp-level-up-label">▲ 次の★に必要なこと</div>
+          <div id="dp-level-up-text"></div>
+        </div>
+      </div>
+      <div id="dp-relations"></div>
+    </div>
+  </div>
+  <div id="dp-overlay" style="display:none;position:fixed;inset:0;z-index:299;"></div>
+
+  <main class="main">
+    <div class="page-header">
+      <div class="page-header-inner">
+        <div class="page-title">Skill Tree</div>
+        <div class="page-desc">スキルツリー — GILLY の能力・思考・既知バグ ／ CLAUDE の使えるスキル</div>
+      </div>
+    </div>
+
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="gilly">🧑 GILLY</button>
+      <button class="tab-btn" data-tab="claude">🤖 CLAUDE</button>
+    </div>
+
+    <div class="tab-panel active" id="tab-gilly">
+      <div class="gilly-header">
+        <span class="filter-label">Filter</span>
+        <button class="filter-btn active" data-cat="all">ALL</button>
+        <div class="view-toggle-group">
+          <button class="view-btn active" id="btn-grid">🃏 Grid</button>
+          <button class="view-btn" id="btn-tree">🌳 Tree</button>
+        </div>
+      </div>
+
+      <!-- Stars legend -->
+      <div class="star-legend">
+        <span style="font-size:0.6rem;color:var(--text-dim);font-weight:600;letter-spacing:0.1em">★ 熟練度：</span>
+        <span class="star-legend-item"><span class="star-legend-stars">★</span> 知っている</span>
+        <span class="star-legend-item"><span class="star-legend-stars">★★</span> 基礎実践</span>
+        <span class="star-legend-item"><span class="star-legend-stars">★★★</span> 現場で使える</span>
+        <span class="star-legend-item"><span class="star-legend-stars">★★★★</span> 人に教えられる</span>
+        <span class="star-legend-item"><span class="star-legend-stars">★★★★★</span> エキスパート</span>
+      </div>
+
+      <div id="view-grid">
+        <div class="skill-grid" id="skill-grid"></div>
+      </div>
+      <div id="view-tree" style="display:none">
+        <div class="tree-wrap" id="tree-wrap">
+          <div class="tree-canvas" id="tree-canvas">
+            <svg class="tree-svg" id="tree-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+        </div>
+        <!-- Goals -->
+        <div class="goals-section" id="goals-section"></div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-claude">
+      <div class="claude-content">
+        <div class="skill-group">
+          <div class="section-label">カスタムコマンド（自作）</div>
+          <table class="skill-table"><thead><tr><th>コマンド</th><th>説明</th></tr></thead><tbody>
+            <tr><td>/KANKI-OS <span class="skill-badge custom">custom</span></td><td>貫希マーケティングOS。ブランド分析・コンテンツ企画・ヒアリング管理</td></tr>
+            <tr><td>/tasks <span class="skill-badge custom">custom</span></td><td>タスク確認・追加・完了。ローカルTODOとNotion Task DBを同期</td></tr>
+            <tr><td>/memo <span class="skill-badge custom">custom</span></td><td>「残しておいて」で適切な .render/ フォルダにMarkdownとして保存</td></tr>
+            <tr><td>/note-writer <span class="skill-badge custom">custom</span></td><td>AI-Render note記事作成。6ステップで完結</td></tr>
+            <tr><td>/coach <span class="skill-badge custom">custom</span></td><td>コーチングセッション支援。GROWモデルで気づきを引き出す</td></tr>
+            <tr><td>/render <span class="skill-badge custom">custom</span></td><td>秘書起動。日次TODO・壁打ち・メモ管理</td></tr>
+          </tbody></table>
+        </div>
+        <div class="skill-group">
+          <div class="section-label">MCP連携（口頭指示でOK）</div>
+          <table class="skill-table"><thead><tr><th>サービス</th><th>できること</th></tr></thead><tbody>
+            <tr><td>Notion <span class="skill-badge mcp">MCP</span></td><td>タスクDB・ページ・データベースの作成・更新・検索。NOTE IDEA DBへの自動追記</td></tr>
+            <tr><td>Google Calendar <span class="skill-badge mcp">MCP</span></td><td>予定の確認・作成・更新・空き時間検索</td></tr>
+            <tr><td>Gmail <span class="skill-badge mcp">MCP</span></td><td>メール検索・読み取り・下書き作成</td></tr>
+            <tr><td>Slack <span class="skill-badge mcp">MCP</span></td><td>メッセージ送信・チャンネル閲覧・スケジュール送信</td></tr>
+            <tr><td>Canva <span class="skill-badge mcp">MCP</span></td><td>デザイン生成・検索・編集・エクスポート</td></tr>
+            <tr><td>Supabase <span class="skill-badge mcp">MCP</span></td><td>Supabaseプロジェクトの操作</td></tr>
+            <tr><td>GitHub <span class="skill-badge mcp">MCP</span></td><td>リポジトリ・PR・Issue操作</td></tr>
+          </tbody></table>
+        </div>
+        <div class="skill-group">
+          <div class="section-label">インストール済みプラグイン</div>
+          <table class="skill-table"><thead><tr><th>コマンド</th><th>説明</th></tr></thead><tbody>
+            <tr><td>/company:company <span class="skill-badge plugin">plugin</span></td><td>仮想会社組織の構築・運営</td></tr>
+            <tr><td>/vercel:deploy <span class="skill-badge plugin">plugin</span></td><td>Vercelにデプロイ</td></tr>
+            <tr><td>/vercel:status <span class="skill-badge plugin">plugin</span></td><td>Vercelのデプロイ状況確認</td></tr>
+            <tr><td>/vercel:nextjs <span class="skill-badge plugin">plugin</span></td><td>Next.js App Router の設計・実装支援</td></tr>
+          </tbody></table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="portal-data.js"></script>
+  <script src="portal-nav.js"></script>
+  <script>
+    // タブ
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    const D = window.SKILL_DATA;
+    if (!D) { document.querySelector('.main').innerHTML = '<div style="padding:40px;color:#ef4444">skill-data.js が読み込まれていません。</div>'; }
+
+    const cats    = D.skillTree.categories;
+    const nodes   = D.skillTree.nodes;
+    const locked  = D.skillTree.lockedNodes;
+    const fusions = D.skillTree.fusionSkills;
+    const catMap  = {};
+    cats.forEach(c => catMap[c.id] = c);
+    const nodeMap = {};
+    [...nodes, ...locked, ...fusions].forEach(n => nodeMap[n.id] = n);
+
+    // カテゴリフィルターボタン
+    const header    = document.querySelector('.gilly-header');
+    const viewGroup = header.querySelector('.view-toggle-group');
+    cats.forEach(cat => {
+      const btn = document.createElement('button');
+      btn.className  = 'filter-btn';
+      btn.dataset.cat = cat.id;
+      btn.innerHTML  = `${cat.icon} ${cat.label}`;
+      btn.addEventListener('click', () => applyFilter(cat.id, btn, cat.color));
+      header.insertBefore(btn, viewGroup);
+    });
+
+    let activeFilter = 'all';
+    function applyFilter(catId, clickedBtn, color) {
+      activeFilter = catId;
+      document.querySelectorAll('.filter-btn').forEach(b => { b.classList.remove('active'); b.style.cssText = ''; });
+      clickedBtn.classList.add('active');
+      if (catId !== 'all' && color) { clickedBtn.style.background = color; clickedBtn.style.color = '#0f1119'; clickedBtn.style.borderColor = color; }
+      document.querySelectorAll('#skill-grid .skill-node').forEach(el => {
+        el.style.display = (catId === 'all' || el.dataset.cat === catId) ? '' : 'none';
+      });
+      if (treeBuilt && !highlightedNodeId) {
+        document.querySelectorAll('#tree-canvas .tree-node').forEach(el => {
+          const isFusion = el.dataset.cat === 'fusion';
+          el.classList.toggle('t-dimmed', catId !== 'all' && !isFusion && el.dataset.cat !== catId);
+        });
+      }
+    }
+    document.querySelector('.filter-btn[data-cat="all"]').addEventListener('click', function() { applyFilter('all', this, null); });
+
+    // View toggle
+    const btnGrid = document.getElementById('btn-grid');
+    const btnTree = document.getElementById('btn-tree');
+    let treeBuilt = false;
+    btnGrid.addEventListener('click', () => {
+      btnGrid.classList.add('active'); btnTree.classList.remove('active');
+      document.getElementById('view-grid').style.display = '';
+      document.getElementById('view-tree').style.display = 'none';
+    });
+    btnTree.addEventListener('click', () => {
+      btnTree.classList.add('active'); btnGrid.classList.remove('active');
+      document.getElementById('view-grid').style.display = 'none';
+      document.getElementById('view-tree').style.display = '';
+      if (!treeBuilt) { buildTreeView(); buildGoals(); treeBuilt = true; }
+    });
+
+    // ══════════════════════════════════════════
+    // DETAIL PANEL
+    // ══════════════════════════════════════════
+    const panel   = document.getElementById('detail-panel');
+    const overlay = document.getElementById('dp-overlay');
+    document.getElementById('dp-close').addEventListener('click', closePanel);
+    overlay.addEventListener('click', closePanel);
+
+    const STATUS_LABEL = { unlocked:'✓ UNLOCKED', in_progress:'⚡ IN PROGRESS', known_bug:'⚠ KNOWN BUG', locked:'🔒 LOCKED' };
+    const STATUS_CLS   = { unlocked:'dpb-unlocked', in_progress:'dpb-in_progress', known_bug:'dpb-known_bug', locked:'dpb-locked' };
+    const RARITY_CLS   = { legendary:'rarity-legendary', epic:'rarity-epic', rare:'rarity-rare', uncommon:'rarity-uncommon', common:'rarity-common' };
+
+    function openPanel(node, isFusion) {
+      const cat   = isFusion ? { color:'#eab308', icon:'✨', label:'FUSION' } : (catMap[node.category] || { color:'#888', icon:'?', label:'?' });
+      document.getElementById('dp-cat-icon').textContent  = cat.icon;
+      document.getElementById('dp-cat-label').textContent = cat.label;
+      document.getElementById('dp-cat-label').style.color = cat.color;
+      const rEl = document.getElementById('dp-rarity');
+      rEl.textContent = node.rarity; rEl.className = 'dp-rarity-badge ' + (RARITY_CLS[node.rarity] || '');
+      document.getElementById('dp-name').textContent = node.label;
+      document.getElementById('dp-name').style.color = cat.color;
+      document.getElementById('dp-stars').innerHTML =
+        `<span style="color:#eab308">${'★'.repeat(node.level)}</span><span style="color:#2a3050">${'★'.repeat(5-node.level)}</span>`;
+      const bEl = document.getElementById('dp-status-badge');
+      if (isFusion) { bEl.textContent = '✨ FUSION'; bEl.className = 'dp-status-badge dpb-fusion'; }
+      else { bEl.textContent = STATUS_LABEL[node.status] || node.status; bEl.className = 'dp-status-badge ' + (STATUS_CLS[node.status] || ''); }
+      document.getElementById('dp-acquired').textContent = node.acquiredAt || '';
+      document.getElementById('dp-desc').textContent   = node.description || '';
+      document.getElementById('dp-flavor').textContent = node.flavor || '';
+
+      // Level note & up
+      const lnWrap = document.getElementById('dp-level-note-wrap');
+      const luWrap = document.getElementById('dp-level-up-wrap');
+      if (node.levelNote) { document.getElementById('dp-level-note-text').textContent = node.levelNote; lnWrap.style.display = ''; }
+      else { lnWrap.style.display = 'none'; }
+      if (node.levelUp)   { document.getElementById('dp-level-up-text').textContent = node.levelUp; luWrap.style.display = ''; }
+      else { luWrap.style.display = 'none'; }
+
+      // Relations
+      const relDiv = document.getElementById('dp-relations');
+      relDiv.innerHTML = '';
+
+      function addRelSection(label, items, mapFn) {
+        if (!items || !items.length) return;
+        const lbl = document.createElement('div');
+        lbl.className = 'dp-section-label'; lbl.textContent = label;
+        relDiv.appendChild(lbl);
+        const list = document.createElement('div');
+        list.className = 'dp-relation-list';
+        items.forEach(id => {
+          const rn = nodeMap[id]; const rc = catMap[rn?.category] || { icon:'?', label:'?' };
+          const item = document.createElement('div');
+          item.className = 'dp-relation-item';
+          item.innerHTML = `<span class="dp-relation-icon">${rc.icon}</span><span class="dp-relation-name">${rn?.label || id}</span>`;
+          list.appendChild(item);
+        });
+        relDiv.appendChild(list);
+      }
+
+      if (!isFusion && node.parents?.length) addRelSection('PREREQUISITE', node.parents);
+      if (node.unlockRequires?.length)        addRelSection('UNLOCK REQUIRES', node.unlockRequires);
+      if (isFusion && node.fusionOf?.length)  addRelSection('FUSION OF', node.fusionOf);
+      if (node.unlocks?.length) {
+        const lbl = document.createElement('div');
+        lbl.className = 'dp-section-label'; lbl.textContent = 'このスキルが解放するもの';
+        relDiv.appendChild(lbl);
+        const pills = document.createElement('div');
+        pills.className = 'dp-unlocks-list';
+        node.unlocks.forEach(id => {
+          const un = nodeMap[id];
+          const pill = document.createElement('span');
+          pill.className = 'dp-unlocks-pill';
+          pill.textContent = un?.label || id;
+          pill.title = '→ ' + (un?.label || id);
+          pills.appendChild(pill);
+        });
+        relDiv.appendChild(pills);
+      }
+
+      panel.classList.add('open');
+      overlay.style.display = 'block';
+      document.querySelectorAll('.node-selected').forEach(el => el.classList.remove('node-selected'));
+      document.querySelectorAll(`[data-node-id="${node.id}"]`).forEach(el => el.classList.add('node-selected'));
+    }
+
+    function closePanel() {
+      panel.classList.remove('open');
+      overlay.style.display = 'none';
+      document.querySelectorAll('.node-selected').forEach(el => el.classList.remove('node-selected'));
+      if (treeBuilt) clearHighlight();
+    }
+
+    // ══════════════════════════════════════════
+    // GRID 描画
+    // ══════════════════════════════════════════
+    const grid = document.getElementById('skill-grid');
+    const STARS_HTML = (n, max=5) => Array.from({length:max},(_,i) => `<span class="${i<n?'star-filled':'star-empty'}">★</span>`).join('');
+    const STATUS_LBL = { unlocked:'✓ UNLOCKED', in_progress:'⚡ IN PROGRESS', known_bug:'⚠ KNOWN BUG', locked:'🔒 LOCKED' };
+
+    function makeGridCard(node, extra='') {
+      const cat  = catMap[node.category] || { color:'#888', icon:'?', label:'?' };
+      const card = document.createElement('div');
+      card.className = `skill-node status-${node.status}`;
+      card.dataset.cat = node.category; card.dataset.nodeId = node.id;
+      card.style.setProperty('--cat-color', cat.color);
+      card.innerHTML = `
+        <div class="skill-node-top">
+          <div class="skill-cat-icon">${cat.icon}</div>
+          <div class="skill-right">
+            <div class="skill-name-row">
+              <span class="skill-name">${node.label}</span>
+              <span class="skill-rarity rarity-${node.rarity}">${node.rarity}</span>
+            </div>
+            <div class="skill-stars">${STARS_HTML(node.level)}</div>
+          </div>
+        </div>
+        <div class="skill-status-row">
+          <span class="skill-status-badge">${STATUS_LBL[node.status]||node.status}</span>
+          ${node.acquiredAt?`<span class="skill-acquired">${node.acquiredAt}</span>`:''}
+        </div>
+        <div class="skill-desc">${node.description}</div>
+        <div class="skill-flavor">${node.flavor||''}</div>
+        ${extra}`;
+      card.addEventListener('click', () => openPanel(node, false));
+      return card;
+    }
+
+    const hdrA = document.createElement('div'); hdrA.className='grid-section-header'; hdrA.textContent='ACQUIRED SKILLS'; grid.appendChild(hdrA);
+    nodes.forEach(n => grid.appendChild(makeGridCard(n)));
+
+    const hdrL = document.createElement('div'); hdrL.className='grid-section-header'; hdrL.innerHTML='🔒 LOCKED — 解放条件未達'; grid.appendChild(hdrL);
+    locked.forEach(n => {
+      const req = (n.unlockRequires||[]).map(id => nodeMap[id]?.label||id).join(' + ');
+      grid.appendChild(makeGridCard(n, req ? `<div class="unlock-req"><span style="color:#475569;font-weight:600">Unlock: </span>${req}</div>` : ''));
+    });
+
+    const hdrF = document.createElement('div'); hdrF.className='grid-section-header'; hdrF.innerHTML='✨ FUSION SKILLS — 複合解放'; grid.appendChild(hdrF);
+    fusions.forEach(fn => {
+      const card = document.createElement('div');
+      card.className='skill-node fusion-card'; card.dataset.cat='fusion'; card.dataset.nodeId=fn.id;
+      const pills = fn.fusionOf.map(id=>`<span class="fusion-of-pill">${nodeMap[id]?.label||id}</span>`).join('');
+      card.innerHTML = `
+        <div class="skill-node-top"><div class="skill-cat-icon">✨</div><div class="skill-right">
+          <div class="skill-name-row"><span class="skill-name">${fn.label}</span><span class="skill-rarity rarity-${fn.rarity}">${fn.rarity}</span></div>
+          <div class="skill-stars">${STARS_HTML(fn.level)}</div></div></div>
+        <div class="skill-status-row"><span class="skill-status-badge" style="background:rgba(234,179,8,0.12);color:#eab308">✨ FUSION</span></div>
+        <div class="skill-desc">${fn.description}</div>
+        <div class="skill-flavor">${fn.flavor||''}</div>
+        <div class="fusion-of-pills">${pills}</div>`;
+      card.addEventListener('click', () => openPanel(fn, true));
+      grid.appendChild(card);
+    });
+
+    // ══════════════════════════════════════════
+    // TREE VIEW — カテゴリ別スイムレーン
+    // ══════════════════════════════════════════
+    let highlightedNodeId = null;
+    const connections = [];
+
+    function buildTreeView() {
+      const allNodes = [...nodes, ...locked];
+      const NS = 'http://www.w3.org/2000/svg';
+
+      // BFS depth
+      const depths = {};
+      allNodes.forEach(n => { if (!n.parents?.length) depths[n.id] = 0; });
+      let ch = true, g = 0;
+      while (ch && g++ < 80) {
+        ch = false;
+        allNodes.forEach(n => {
+          if (!n.parents?.length) return;
+          const pd = n.parents.map(p => depths[p]).filter(d => d !== undefined);
+          if (!pd.length) return;
+          const nd = Math.max(...pd) + 1;
+          if (depths[n.id] !== nd) { depths[n.id] = nd; ch = true; }
+        });
+      }
+      allNodes.forEach(n => { if (depths[n.id] === undefined) depths[n.id] = 9; });
+      const maxDepth = Math.max(...Object.values(depths));
+
+      // ── レイアウト定数 ──
+      const NW = 148, NH = 80;
+      const DX = 174;            // depth列の幅
+      const NODE_V_GAP = 10;     // 同列内ノード間の縦隙間
+      const LANE_PAD = 14;       // レーン上下パディング
+      const LANE_GAP = 10;       // レーン間の隙間
+      const PAD_L = 108;         // 左側レーンラベル幅
+      const PAD_R = 50;
+      const PAD_T = 20;
+
+      // 各カテゴリのレーン高さ計算
+      const laneInfo = {};
+      cats.forEach(cat => {
+        const catNodes = allNodes.filter(n => n.category === cat.id);
+        const byDepth  = {};
+        catNodes.forEach(n => {
+          const d = depths[n.id] || 0;
+          if (!byDepth[d]) byDepth[d] = [];
+          byDepth[d].push(n);
+        });
+        const maxStack = Math.max(...Object.values(byDepth).map(a => a.length), 1);
+        const laneH = LANE_PAD*2 + maxStack * (NH + NODE_V_GAP) - NODE_V_GAP;
+        laneInfo[cat.id] = { cat, catNodes, byDepth, maxStack, laneH };
+      });
+
+      // レーンY座標
+      let curY = PAD_T;
+      const laneY = {};
+      cats.forEach(cat => {
+        laneY[cat.id] = curY;
+        curY += laneInfo[cat.id].laneH + LANE_GAP;
+      });
+
+      // Fusionゾーン
+      const fusY   = curY + 16;
+      const fusLH  = LANE_PAD*2 + NH;
+      const totalH = fusY + fusLH + 30;
+      const totalW = PAD_L + (maxDepth + 1) * DX + NW + PAD_R;
+
+      // ── ノード座標 ──
+      const pos = {};
+      cats.forEach(cat => {
+        const { laneH, byDepth } = laneInfo[cat.id];
+        const ly = laneY[cat.id];
+        Object.entries(byDepth).forEach(([d, dNodes]) => {
+          const stackH  = dNodes.length * (NH + NODE_V_GAP) - NODE_V_GAP;
+          const startY  = ly + (laneH - stackH) / 2;
+          dNodes.forEach((n, i) => {
+            pos[n.id] = { x: PAD_L + parseInt(d) * DX, y: startY + i * (NH + NODE_V_GAP) };
+          });
+        });
+      });
+
+      // Fusion node positions
+      const fusN = fusions.length;
+      const fusTotalW = (fusN - 1) * DX;
+      const fusStartX = (totalW - fusTotalW) / 2 - NW / 2;
+      fusions.forEach((fn, i) => {
+        pos[fn.id] = { x: fusStartX + i * DX, y: fusY + LANE_PAD };
+      });
+
+      // ── Canvas サイズ ──
+      const canvas = document.getElementById('tree-canvas');
+      canvas.style.width  = totalW + 'px';
+      canvas.style.height = totalH + 'px';
+      const svg = document.getElementById('tree-svg');
+      svg.setAttribute('width', totalW); svg.setAttribute('height', totalH);
+      svg.setAttribute('viewBox', `0 0 ${totalW} ${totalH}`);
+
+      // ── レーン背景 ──
+      cats.forEach(cat => {
+        const { laneH, cat: catObj } = laneInfo[cat.id];
+        const ly = laneY[cat.id];
+        const rect = document.createElementNS(NS, 'rect');
+        rect.setAttribute('x', PAD_L - 6); rect.setAttribute('y', ly);
+        rect.setAttribute('width', totalW - PAD_L + 6 - PAD_R); rect.setAttribute('height', laneH);
+        rect.setAttribute('rx', '6'); rect.setAttribute('fill', catObj.color); rect.setAttribute('fill-opacity', '0.03');
+        svg.appendChild(rect);
+
+        // Separator
+        if (ly > PAD_T) {
+          const sep = document.createElementNS(NS, 'line');
+          sep.setAttribute('x1', PAD_L - 6); sep.setAttribute('y1', ly - LANE_GAP/2);
+          sep.setAttribute('x2', totalW - PAD_R); sep.setAttribute('y2', ly - LANE_GAP/2);
+          sep.setAttribute('stroke', 'rgba(20,26,60,0.8)'); sep.setAttribute('stroke-width', '1');
+          svg.appendChild(sep);
+        }
+      });
+
+      // Fusion区切り
+      const fusLine = document.createElementNS(NS, 'line');
+      fusLine.setAttribute('x1', PAD_L - 6); fusLine.setAttribute('y1', fusY - 8);
+      fusLine.setAttribute('x2', totalW - PAD_R); fusLine.setAttribute('y2', fusY - 8);
+      fusLine.setAttribute('stroke', 'rgba(234,179,8,0.12)'); fusLine.setAttribute('stroke-width', '1');
+      fusLine.setAttribute('stroke-dasharray', '6 4');
+      svg.appendChild(fusLine);
+
+      // ── 接続線 (引数: fromId → toId) ──
+      function drawCurve(fromId, toId, isLocked, isFusion) {
+        const fp = pos[fromId], tp = pos[toId];
+        if (!fp || !tp) return null;
+        const fx = fp.x + NW, fy = fp.y + NH/2;
+        const tx = tp.x,      ty = tp.y + NH/2;
+        const mx = (fx + tx) / 2;
+
+        let stroke, sw, dash;
+        if (isFusion)      { stroke='rgba(234,179,8,0.42)'; sw='1.5'; dash='5 3'; }
+        else if (isLocked) { stroke='rgba(24,32,64,0.9)'; sw='0.9'; dash='4 3'; }
+        else               { stroke='rgba(30,44,96,0.95)'; sw='1.2'; dash='none'; }
+
+        const path = document.createElementNS(NS, 'path');
+        path.setAttribute('d', `M ${fx} ${fy} C ${mx} ${fy} ${mx} ${ty} ${tx} ${ty}`);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', stroke);
+        path.setAttribute('stroke-width', sw);
+        if (dash !== 'none') path.setAttribute('stroke-dasharray', dash);
+        path.setAttribute('stroke-linecap', 'round');
+        svg.appendChild(path);
+
+        const conn = { path, fromId, toId, isLocked, isFusion, stroke, sw };
+        connections.push(conn);
+        return conn;
+      }
+
+      allNodes.forEach(n => n.parents?.forEach(pid => drawCurve(pid, n.id, n.status==='locked', false)));
+      fusions.forEach(fn => fn.fusionOf.forEach(sid => drawCurve(sid, fn.id, false, true)));
+
+      // ── ハイライト処理 ──
+      function highlight(nodeId) {
+        if (highlightedNodeId === nodeId) { clearHighlight(); return; }
+        highlightedNodeId = nodeId;
+
+        const connected = new Set([nodeId]);
+        connections.forEach(c => {
+          if (c.fromId === nodeId) connected.add(c.toId);
+          if (c.toId   === nodeId) connected.add(c.fromId);
+        });
+
+        canvas.querySelectorAll('.tree-node').forEach(el => {
+          const nid = el.dataset.nodeId;
+          el.classList.toggle('t-dimmed', !connected.has(nid));
+          el.classList.toggle('node-selected', nid === nodeId);
+        });
+
+        connections.forEach(c => {
+          const isConn = c.fromId === nodeId || c.toId === nodeId;
+          if (isConn) {
+            c.path.setAttribute('stroke', c.isFusion ? '#fbbf24' : '#60a5fa');
+            c.path.setAttribute('stroke-width', '2.8');
+            c.path.setAttribute('stroke-opacity', '1');
+            c.path.removeAttribute('stroke-dasharray');
+          } else {
+            c.path.setAttribute('stroke', '#0c1228');
+            c.path.setAttribute('stroke-width', '0.7');
+            c.path.setAttribute('stroke-opacity', '0.5');
+          }
+        });
+      }
+
+      canvas.addEventListener('click', e => {
+        if (!e.target.closest('.tree-node')) clearHighlight();
+      });
+
+      // ── レーンラベル (HTML divs) ──
+      cats.forEach(cat => {
+        const { laneH, cat: catObj } = laneInfo[cat.id];
+        const ly = laneY[cat.id];
+        const lbl = document.createElement('div');
+        lbl.style.cssText = `position:absolute;left:0;top:${ly}px;width:${PAD_L-8}px;height:${laneH}px;display:flex;align-items:center;justify-content:flex-end;padding-right:10px;font-size:0.6rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${catObj.color};border-right:2px solid ${catObj.color}30;box-sizing:border-box;gap:4px;`;
+        lbl.innerHTML = `<span>${catObj.icon}</span><span>${catObj.label}</span>`;
+        canvas.appendChild(lbl);
+      });
+
+      // Fusionラベル
+      const fusLbl = document.createElement('div');
+      fusLbl.style.cssText = `position:absolute;left:0;top:${fusY}px;width:${PAD_L-8}px;height:${fusLH}px;display:flex;align-items:center;justify-content:flex-end;padding-right:10px;font-size:0.6rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#eab308;border-right:2px solid rgba(234,179,8,0.3);box-sizing:border-box;gap:4px;`;
+      fusLbl.innerHTML = '<span>✨</span><span>FUSION</span>';
+      canvas.appendChild(fusLbl);
+
+      // ── ノードHTML ──
+      const BADGE_CLS = { unlocked:'tnb-unlocked', in_progress:'tnb-in_progress', known_bug:'tnb-known_bug', locked:'tnb-locked' };
+      const BADGE_TXT = { unlocked:'✓', in_progress:'⚡ WIP', known_bug:'⚠ BUG', locked:'🔒' };
+
+      function makeTreeNode(n, isFusion) {
+        const p   = pos[n.id];
+        if (!p) return null;
+        const cat   = isFusion ? { color:'#eab308', icon:'✨', label:'FUSION' } : (catMap[n.category] || { color:'#888', icon:'?', label:'?' });
+        const color = cat.color;
+        const el    = document.createElement('div');
+        el.className = `tree-node${n.status==='locked'?' t-locked':''}`;
+        el.dataset.cat    = isFusion ? 'fusion' : n.category;
+        el.dataset.nodeId = n.id;
+        el.style.cssText  = `left:${p.x}px;top:${p.y}px;width:${NW}px;height:${NH}px;border:1px solid ${color}20;`;
+
+        const stars = `<span style="color:#eab308;font-size:0.5rem">${'★'.repeat(n.level)}</span><span style="color:#2a3050;font-size:0.5rem">${'★'.repeat(5-n.level)}</span>`;
+        el.innerHTML = `
+          <div class="tn-header" style="background:${color}18;border-bottom-color:${color}20;color:${color}">
+            <div class="tn-header-left"><span style="font-size:0.8rem">${cat.icon}</span><span style="font-size:0.52rem;font-weight:700;letter-spacing:0.1em">${cat.label}</span></div>
+            <span class="tn-rarity">${n.rarity}</span>
+          </div>
+          <div class="tn-body">
+            <div class="tn-name">${n.label}</div>
+            <div class="tn-foot">
+              <span class="tn-stars">${stars}</span>
+              <span class="tn-badge ${BADGE_CLS[n.status]||''}">${BADGE_TXT[n.status]||n.status}</span>
+            </div>
+          </div>`;
+        el.addEventListener('click', e => {
+          e.stopPropagation();
+          openPanel(n, isFusion);
+          highlight(n.id);
+        });
+        return el;
+      }
+
+      allNodes.forEach(n => { const el = makeTreeNode(n, false); if (el) canvas.appendChild(el); });
+      fusions.forEach(fn => { const el = makeTreeNode(fn, true); if (el) canvas.appendChild(el); });
+
+      if (activeFilter !== 'all') {
+        canvas.querySelectorAll('.tree-node').forEach(el => {
+          el.classList.toggle('t-dimmed', el.dataset.cat !== 'fusion' && el.dataset.cat !== activeFilter);
+        });
+      }
+    }
+
+    function clearHighlight() {
+      highlightedNodeId = null;
+      document.querySelectorAll('#tree-canvas .tree-node').forEach(el => el.classList.remove('t-dimmed','node-selected'));
+      connections.forEach(c => {
+        c.path.setAttribute('stroke', c.stroke);
+        c.path.setAttribute('stroke-width', c.sw);
+        c.path.setAttribute('stroke-opacity', '1');
+        if (c.isLocked) c.path.setAttribute('stroke-dasharray','4 3');
+        else if (c.isFusion) c.path.setAttribute('stroke-dasharray','5 3');
+        else c.path.removeAttribute('stroke-dasharray');
+      });
+      if (activeFilter !== 'all') {
+        document.querySelectorAll('#tree-canvas .tree-node').forEach(el => {
+          el.classList.toggle('t-dimmed', el.dataset.cat !== 'fusion' && el.dataset.cat !== activeFilter);
+        });
+      }
+    }
+
+    // ══════════════════════════════════════════
+    // GOALS セクション
+    // ══════════════════════════════════════════
+    const GOAL_COLORS = ['#60a5fa', '#22c55e', '#c084fc'];
+    function buildGoals() {
+      if (!D.goals) return;
+      const sec = document.getElementById('goals-section');
+      sec.innerHTML = `<div class="goals-header">🎯 GOALS — どこを目指しているか</div><div class="goals-grid" id="goals-grid"></div>`;
+      const gg = document.getElementById('goals-grid');
+      D.goals.forEach((goal, gi) => {
+        const color = GOAL_COLORS[gi % GOAL_COLORS.length];
+        const reqs  = (goal.requiredSkills || []).map(id => {
+          const n = nodeMap[id];
+          return n ? `<span class="goal-req-pill">${n.label}</span>` : '';
+        }).join('');
+        const card = document.createElement('div');
+        card.className = 'goal-card';
+        card.style.borderTopColor = color;
+        card.innerHTML = `
+          <div class="goal-card" style="border-top:2px solid ${color}">
+          <div class="goal-top">
+            <span class="goal-icon">${goal.icon}</span>
+            <span class="goal-year">TARGET ${goal.targetYear}</span>
+          </div>
+          <div class="goal-label">${goal.label}</div>
+          <div class="goal-desc">${goal.description}</div>
+          <div class="goal-bar-wrap">
+            <div class="goal-bar-header"><span>PROGRESS</span><span>${goal.progress}%</span></div>
+            <div class="goal-bar-bg"><div class="goal-bar-fill" style="background:${color};width:0%" data-width="${goal.progress}%"></div></div>
+          </div>
+          <div class="goal-reqs">${reqs}</div>
+          </div>`;
+        // ネスト修正
+        card.innerHTML = `
+          <div style="border-top:2px solid ${color};border-radius:10px;padding:18px;background:var(--bg-card);">
+            <div class="goal-top"><span class="goal-icon">${goal.icon}</span><span class="goal-year">TARGET ${goal.targetYear}</span></div>
+            <div class="goal-label">${goal.label}</div>
+            <div class="goal-desc">${goal.description}</div>
+            <div class="goal-bar-wrap">
+              <div class="goal-bar-header"><span>PROGRESS</span><span style="color:${color};font-weight:700">${goal.progress}%</span></div>
+              <div class="goal-bar-bg"><div class="goal-bar-fill" style="background:${color};width:0%" data-width="${goal.progress}%"></div></div>
+            </div>
+            <div class="goal-reqs">${reqs}</div>`;
+        card.style.cssText = 'padding:0;background:none;border:none;';
+        setTimeout(() => { card.querySelectorAll('.goal-bar-fill').forEach(el => { el.style.transition='width 1.2s ease'; el.style.width=el.dataset.width; }); }, 500);
+        gg.appendChild(card);
+      });
+    }
+  </script>
+</body>
+</html>

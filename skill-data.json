@@ -1,0 +1,151 @@
+{
+  "meta": {
+    "owner": "YOUR NAME",
+    "tagline": "One-line description of what you do",
+    "version": "1.0.0",
+    "updatedAt": "2026-01-01"
+  },
+
+  "starScale": {
+    "1": "知っている / Aware",
+    "2": "基礎実践できる / Can practice basics",
+    "3": "現場で使える / Production-ready",
+    "4": "人に教えられる / Can teach others",
+    "5": "自他ともにエキスパート / Recognized expert"
+  },
+
+  "character": {
+    "name": "YOUR NAME",
+    "title": "Your current title or role",
+    "level": 1,
+    "levelNote": "What does this level represent for you?",
+    "stats": {
+      "technical":  { "label": "Technical",  "value": 50, "color": "#60a5fa" },
+      "creativity": { "label": "Creativity", "value": 50, "color": "#a78bfa" },
+      "output":     { "label": "Output",     "value": 50, "color": "#34d399" },
+      "mindset":    { "label": "Mindset",    "value": 50, "color": "#fbbf24" },
+      "influence":  { "label": "Influence",  "value": 50, "color": "#f87171" }
+    },
+    "titles": [
+      { "title": "Beginner", "acquiredAt": "2020-01-01", "reason": "Started your journey" }
+    ]
+  },
+
+  "status": {
+    "technical":  50,
+    "creativity": 50,
+    "output":     50,
+    "mindset":    50,
+    "influence":  50
+  },
+
+  "goals": [
+    {
+      "id": "goal-1",
+      "title": "Your first goal",
+      "description": "Describe what you want to achieve and why it matters.",
+      "progress": 10,
+      "targetYear": 2027,
+      "color": "#60a5fa",
+      "requiredSkills": ["skill-id-1", "skill-id-2"]
+    },
+    {
+      "id": "goal-2",
+      "title": "Your second goal",
+      "description": "Another goal you are working toward.",
+      "progress": 0,
+      "targetYear": 2028,
+      "color": "#a78bfa",
+      "requiredSkills": ["skill-id-3"]
+    }
+  ],
+
+  "skillTree": {
+    "categories": [
+      { "id": "CORE",   "label": "Core",       "color": "#60a5fa", "icon": "◆" },
+      { "id": "MIND",   "label": "Mindset",     "color": "#a78bfa", "icon": "🧠" },
+      { "id": "TECH",   "label": "Tech",        "color": "#34d399", "icon": "⚙️" },
+      { "id": "BUSI",   "label": "Business",    "color": "#fbbf24", "icon": "💼" },
+      { "id": "CREATE", "label": "Creative",    "color": "#f472b6", "icon": "✦" },
+      { "id": "OS",     "label": "AI/OS",       "color": "#fb923c", "icon": "🤖" }
+    ],
+
+    "nodes": [
+      {
+        "id": "skill-id-1",
+        "label": "Skill Name",
+        "category": "CORE",
+        "stars": 3,
+        "levelNote": "Why you are at this level currently",
+        "levelUp": "What you need to do to reach the next star",
+        "unlocks": ["skill-id-2"],
+        "requires": [],
+        "desc": "Short description of this skill"
+      },
+      {
+        "id": "skill-id-2",
+        "label": "Another Skill",
+        "category": "CORE",
+        "stars": 2,
+        "levelNote": "Why you are at this level",
+        "levelUp": "Next step to level up",
+        "unlocks": [],
+        "requires": ["skill-id-1"],
+        "desc": "Short description"
+      },
+      {
+        "id": "skill-id-3",
+        "label": "Tech Skill",
+        "category": "TECH",
+        "stars": 1,
+        "levelNote": "Just started",
+        "levelUp": "Practice 10 real projects",
+        "unlocks": [],
+        "requires": [],
+        "desc": "A technical skill you have"
+      }
+    ],
+
+    "lockedNodes": [
+      {
+        "id": "future-skill-1",
+        "label": "Future Skill",
+        "category": "CREATE",
+        "stars": 0,
+        "requires": ["skill-id-2"],
+        "desc": "A skill you plan to unlock in the future"
+      }
+    ],
+
+    "fusionSkills": [
+      {
+        "id": "fusion-1",
+        "label": "Fusion Skill",
+        "category": "OS",
+        "stars": 1,
+        "requires": ["skill-id-1", "skill-id-3"],
+        "desc": "A skill that emerges when two skills combine",
+        "levelNote": "Emerged from combining skill-id-1 and skill-id-3",
+        "levelUp": "Apply in 5 real scenarios",
+        "unlocks": []
+      }
+    ]
+  },
+
+  "statusHistory": [
+    {
+      "date": "2026-01-01",
+      "stat": "technical",
+      "delta": 5,
+      "reason": "Completed a real project that pushed your limits"
+    }
+  ],
+
+  "titleHistory": [
+    {
+      "title": "Beginner",
+      "acquiredAt": "2020-01-01",
+      "reason": "Started the journey"
+    }
+  ]
+}

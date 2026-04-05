@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill Tree Portal</title>
+<script src="portal-data.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #060b18;
+    color: #e2e8f0;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 48px;
+    padding: 40px 20px;
+  }
+  .hero {
+    text-align: center;
+  }
+  .hero-name {
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #60a5fa, #a78bfa, #34d399);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 12px;
+  }
+  .hero-tagline {
+    color: #64748b;
+    font-size: 1.1rem;
+    letter-spacing: 0.05em;
+  }
+  .hero-level {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 4px 16px;
+    border: 1px solid #1e3a5f;
+    border-radius: 99px;
+    font-size: 0.8rem;
+    color: #60a5fa;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .nav {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .nav-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 32px 40px;
+    background: #0d1a2d;
+    border: 1px solid #1e3a5f;
+    border-radius: 16px;
+    text-decoration: none;
+    color: #e2e8f0;
+    transition: border-color 0.2s, transform 0.2s;
+    min-width: 180px;
+  }
+  .nav-card:hover {
+    border-color: #60a5fa;
+    transform: translateY(-4px);
+  }
+  .nav-icon {
+    font-size: 2.5rem;
+  }
+  .nav-label {
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+  .nav-sub {
+    font-size: 0.75rem;
+    color: #475569;
+    text-align: center;
+  }
+  footer {
+    color: #1e3a5f;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+  }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="hero-name" id="heroName">—</div>
+  <div class="hero-tagline" id="heroTagline">—</div>
+  <div class="hero-level" id="heroLevel">Lv. —</div>
+</div>
+
+<nav class="nav">
+  <a class="nav-card" href="skill-tree.html">
+    <div class="nav-icon">🌳</div>
+    <div class="nav-label">Skill Tree</div>
+    <div class="nav-sub">Skills & Growth Map</div>
+  </a>
+  <a class="nav-card" href="character.html">
+    <div class="nav-icon">⚔️</div>
+    <div class="nav-label">Character</div>
+    <div class="nav-sub">Stats & Status History</div>
+  </a>
+</nav>
+
+<footer>Generated with skill-tree-plugin</footer>
+
+<script>
+  const D = window.SKILL_DATA;
+  if (D) {
+    document.getElementById('heroName').textContent    = D.meta?.owner    ?? '—';
+    document.getElementById('heroTagline').textContent = D.meta?.tagline  ?? '—';
+    document.getElementById('heroLevel').textContent   = `Lv. ${D.character?.level ?? '—'}  ${D.character?.title ?? ''}`;
+    document.title = `${D.meta?.owner ?? 'Skill Tree'} Portal`;
+  }
+</script>
+</body>
+</html>
